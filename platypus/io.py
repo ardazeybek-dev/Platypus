@@ -87,13 +87,15 @@ class _PlatypusJSONEncoder(json.JSONEncoder):
         if isinstance(obj, Constraint):
             return obj.op
         if isinstance(obj, Algorithm):
+            function = obj.problem.function
+
             return {"algorithm": {"name": type(obj).__name__,
                                   "nfe": obj.nfe},
                     "problem": {"name": type(obj.problem).__name__,
                                 "nvars": obj.problem.nvars,
                                 "nobjs": obj.problem.nobjs,
                                 "nconstrs": obj.problem.nconstrs,
-                                "function": obj.problem.function,
+                                "function": None if function is None else getattr(function, "__name__", str(function)),
                                 "types": obj.problem.types,
                                 "directions": obj.problem.directions,
                                 "constraints": obj.problem.constraints},

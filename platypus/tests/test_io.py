@@ -16,13 +16,17 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with Platypus.  If not, see <http://www.gnu.org/licenses/>.
+import functools
+import json
 import tempfile
 import pytest
 
 from ..algorithms import NSGAII
+from ..core import Problem
 from ..io import (load_json, load_objectives, load_state, save_json,
                   save_objectives, save_state)
 from ..problems import CF1
+from ..types import Real
 from ._utils import createSolution, similar
 
 
@@ -71,6 +75,30 @@ def test_json_algorithm():
     for i in range(len(expected)):
         assert actual[i].problem is not None
         similar(expected[i], actual[i])
+
+def belegundu(x):
+    return [-2*x[0] + x[1], 2*x[0] + x[1]], [-x[0] + x[1] - 1, x[0] + x[1] - 7]
+
+@pytest.mark.parametrize("function, name", [
+    (belegundu, "belegundu"),
+    (lambda x: belegundu(x), "<lambda>"),
+    (functools.partial(belegundu), "functools.partial")])
+def test_json_algorithm_with_function(tmp_path, function, name):
+    problem = Problem(2, 2, 2, function=function)
+    problem.types[:] = [Real(0, 5), Real(0, 3)]
+    problem.constraints[:] = "<=0"
+    algorithm = NSGAII(problem)
+    algorithm.run(100)
+
+    file = tmp_path / "algorithm.json"
+    save_json(file, algorithm)
+    actual = load_json(file)
+
+    assert json.loads(file.read_text())["problem"]["function"].startswith(name)
+    assert len(algorithm.result) == len(actual)
+
+    for i in range(len(actual)):
+        similar(algorithm.result[i], actual[i])
 
 @pytest.mark.parametrize("json", [False, True])
 def test_state(json):
