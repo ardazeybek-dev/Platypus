@@ -24,9 +24,10 @@ import pytest
 from ..algorithms import (CMAES, GDE3, IBEA, MOEAD, NSGAII, NSGAIII, OMOPSO,
                           SMPSO, SPEA2, AbstractGeneticAlgorithm, EpsMOEA,
                           EpsNSGAII, ParticleSwarm)
-from ..core import Direction, Problem, Variator
+from ..core import Direction, Problem, Solution, Variator
 from ..errors import PlatypusError
 from ..extensions import LoggingExtension
+from ..operators import InjectedPopulation
 from ..problems import CF1, DTLZ2
 from ..types import Real
 from ..weights import normal_boundary_weights, pbi
@@ -168,6 +169,24 @@ def test_cmaes_constraint():
 
     assert algorithm.result[0].feasible
     assert algorithm.result[0].variables[:] == pytest.approx([2.0, 1.0], abs=1e-3)
+
+@pytest.mark.parametrize("n_feasible", [0, 1])
+def test_ibea_few_feasible_solutions(n_feasible):
+    problem = Problem(2, 2, 1, function=lambda x: ((x[0], 1 - x[0] + x[1]), x[0] + x[1]))
+    problem.types[:] = Real(0, 1)
+    problem.constraints[:] = "<=0.02"
+
+    random.seed(1)
+    solutions = [Solution(problem) for _ in range(20)]
+    for i, s in enumerate(solutions):
+        s.variables[:] = [0.01, 0.01 * (i + 1)] if i < n_feasible else [random.uniform(0.1, 1), random.random()]
+
+    algorithm = IBEA(problem, population_size=20, generator=InjectedPopulation(solutions))
+    algorithm.run(20)
+    assert sum(s.feasible for s in algorithm.result) == n_feasible
+
+    algorithm.run(3000)
+    assert all(s.feasible for s in algorithm.result)
 
 def test_extensions():
     algorithm = NSGAII(DTLZ2())

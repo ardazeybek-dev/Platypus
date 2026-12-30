@@ -1632,7 +1632,13 @@ class FitnessEvaluator(metaclass=ABCMeta):
         if len(solutions) == 0:
             return
 
-        normalize(solutions)
+        # Use the range of all solutions, since there could be no feasible solutions
+        # or only one, in particular in the initial population.
+        nobjs = solutions[0].problem.nobjs
+        minimum = [min([s.objectives[i] for s in solutions]) for i in range(nobjs)]
+        maximum = [max([s.objectives[i] for s in solutions]) for i in range(nobjs)]
+
+        normalize(solutions, minimum, maximum)
         self.fitcomp = []
         self.max_fitness = -POSITIVE_INFINITY
 
